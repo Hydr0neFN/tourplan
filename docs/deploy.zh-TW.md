@@ -29,12 +29,12 @@ sudo systemctl daemon-reload && sudo systemctl enable --now tourplan
 
 | 環境變數 | 預設值 | 意義 |
 |---|---|---|
-| `TOURPLAN_BASE_URL` | request-derived | 管理員「複製連結」按鈕所使用的公開基礎 URL；若以 `https://` 開頭，亦會啟用 `Secure` cookie 與 HSTS |
-| `TOURPLAN_ADMIN_PASSWORD` | — | 僅首次啟動時使用：第一位管理員的密碼（至少 8 個字元）。尚無管理員時為必填 |
-| `TOURPLAN_ADMIN_USER` | `admin` | 僅首次啟動時使用：第一位管理員的使用者名稱 |
-| `TOURPLAN_MAX_VISITORS` | `60` | 每個規劃的最大參與者人數 |
+| `TOURPLAN_BASE_URL` | request-derived | 管理員「複製連結」按鈕用的公開基礎 URL；填 `https://` 開頭的值，也會一併啟用 `Secure` cookie 與 HSTS |
+| `TOURPLAN_ADMIN_PASSWORD` | — | 只在第一次啟動用：第一位管理員的密碼（至少 8 個字元）。還沒有管理員時必填 |
+| `TOURPLAN_ADMIN_USER` | `admin` | 只在第一次啟動用：第一位管理員的使用者名稱 |
+| `TOURPLAN_MAX_VISITORS` | `60` | 每個規劃最多幾位參與者 |
 
-所有狀態均儲存在 `data/`：`tourplan.db`（SQLite）與 `secret.key`（cookie 簽章金鑰 — 遺失會使所有人登出；外洩會讓任何人都能偽造 session）。
+所有狀態都放在 `data/`：`tourplan.db`（SQLite）與 `secret.key`（cookie 簽章金鑰 — 弄丟的話所有人都會被登出；外流的話任何人都能偽造 session）。
 
 ## 強化服務設定
 
@@ -51,7 +51,7 @@ Cloudflare Tunnel ingress（放在 `/etc/cloudflared/config.yml` 的 catch-all �
   service: http://localhost:8100
 ```
 
-建議再加一道強化：新增 Cloudflare WAF 規則，把 `/admin*` 限制在您所在的國家／地區。
+建議再加一道防護：新增 Cloudflare WAF 規則，把 `/admin*` 限制在您所在的國家／地區。
 
 ## 每日備份
 
