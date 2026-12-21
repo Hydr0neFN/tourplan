@@ -10,6 +10,9 @@
   var pending = 0;
   var voteSeq = 0;
   var dateSeq = {};
+  var failedDays = {};  // days whose latest vote was not saved
+  var inFlight = {};    // day -> votes without a reply
+  var savedDeny = {};   // day -> last value the server confirmed
   var lastStateJson = JSON.stringify(state);
 
   function esc(s) {
@@ -197,6 +200,7 @@
       el.id = "save-err";
       el.className = "banner-err";
       el.setAttribute("role", "alert");
+      el.onclick = function () { failedDays = {}; hideSaveError(); };
       document.body.appendChild(el);
     }
     el.textContent = msg;
@@ -229,7 +233,12 @@
   }
 
   function api(path, body) {
-    return fetch("/t/" + state.tour.slug + "/api" + path, {
+    // No time limit on /join: a retry after a lost reply would add a second participant.
+    var ctl = path !== "/join" && window.AbortController ? new AbortController() : null;
+    var timer = ctl && setTimeout(function () { ctl.abort(); }, 15000);
+    function done() { clearTimeout(timer); }
+    var req = fetch("/t/" + state.tour.slug + "/api" + path, {
+      signal: ctl ? ctl.signal : undefined,
       method: body === undefined ? "GET" : "POST",
       headers: body === undefined ? {} : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -245,6 +254,8 @@
       }
       return r.json();
     });
+    req.then(done, done);
+    return req;
   }
 
   document.getElementById("months").addEventListener("click", function (e) {
@@ -255,23 +266,35 @@
     var myDateSeq = (dateSeq[day] = (dateSeq[day] || 0) + 1);
     setDayDeny(day, deny);
     render();
+    if (!inFlight[day]) savedDeny[day] = !deny;
+    inFlight[day] = (inFlight[day] || 0) + 1;
     pending++;
-    voteSeq++;
+    var mySeq = ++voteSeq;
     api("/vote", { date: day, deny: deny }).then(function (next) {
       pending--;
-      hideSaveError();
-      if (pending === 0) applyState(next);
+      inFlight[day]--;
+      savedDeny[day] = deny;
+      delete failedDays[day];
+      if (!Object.keys(failedDays).length) hideSaveError();
+      if (pending > 0) return;
+      // An older reply does not hold the newest vote: ask the server again.
+      if (mySeq === voteSeq) applyState(next);
+      else refresh();
     }).catch(function (err) {
       pending--;
+      inFlight[day]--;
       if (dateSeq[day] === myDateSeq) {
-        setDayDeny(day, !deny);
+        // Go back to the last value the server has, not to the previous tap.
+        setDayDeny(day, savedDeny[day]);
         render();
       }
+      lastStateJson = null;
       if (err && err.status === 401 && (!err.code || err.code === "not_joined")) {
         if (!document.getElementById("join-name")) showJoinModal();
       } else if (err && err.status === 403 && (!err.code || err.code === "closed")) {
         refresh();
       } else {
+        failedDays[day] = true;
         showSaveError(T.save_error);
       }
     });
@@ -339,7 +362,7 @@
     if (skipBtn) skipBtn.onclick = function () { join(""); };
     goBtn.onclick = function () { join(nameInput.value); };
     nameInput.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" && !e.isComposing) {
+      if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) {
         e.preventDefault();
         join(nameInput.value);
       }
