@@ -44,14 +44,14 @@
         </div>
         <div>
           <label>{% if lang == 'zh' %}顯示參加者名字{% else %}Show names{% endif %}</label>
-          <select name="show_names" style="font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px">
+          <select name="show_names">
             <option value="1">{% if lang == 'zh' %}顯示{% else %}Show{% endif %}</option>
             <option value="0">{% if lang == 'zh' %}匿名（只顯示圖示暱稱）{% else %}Anonymous (icon nicknames){% endif %}</option>
           </select>
         </div>
         <div>
           <label>{% if lang == 'zh' %}加入方式{% else %}Joining{% endif %}</label>
-          <select name="require_name" style="font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px">
+          <select name="require_name">
             <option value="0">{% if lang == 'zh' %}可跳過名字（匿名加入）{% else %}Allow skipping name{% endif %}</option>
             <option value="1">{% if lang == 'zh' %}必須輸入名字{% else %}Require a name{% endif %}</option>
           </select>
@@ -78,7 +78,7 @@
         <td>{{ tour.n }}</td>
         <td><span class="tag {{ tour.status }}">{{ '開放' if tour.status == 'open' and lang == 'zh' else ('截止' if lang == 'zh' else tour.status) }}</span></td>
         <td style="text-align:right; white-space:nowrap">
-          <button class="btn mini" type="button" data-link="{{ base_url }}/t/{{ tour.slug }}" onclick="copyLink(this)">{% if lang == 'zh' %}複製連結{% else %}Copy link{% endif %}</button>
+          <button class="btn mini" type="button" data-link="{{ base_url }}/t/{{ tour.slug }}?openExternalBrowser=1" onclick="copyLink(this)">{% if lang == 'zh' %}複製連結{% else %}Copy link{% endif %}</button>
         </td>
       </tr>
       {% else %}

@@ -9,8 +9,8 @@
       <p class="small muted" style="margin:2px 0 0">{{ tour.date_start }} – {{ tour.date_end }}{% if tour.deadline %} · {% if lang == 'zh' %}截止收單{% else %}vote by{% endif %} {{ tour.deadline }}{% endif %}{% if tour.description %} · {{ tour.description }}{% endif %}</p>
     </div>
     <nav>
-      <button class="btn mini" type="button" data-link="{{ base_url }}/t/{{ tour.slug }}" onclick="copyLink(this)">{% if lang == 'zh' %}複製連結{% else %}Copy link{% endif %}</button>
-      <a class="lang-pill" href="{{ base_url }}/t/{{ tour.slug }}" target="_blank">{% if lang == 'zh' %}開啟頁面{% else %}Open page{% endif %}</a>
+      <button class="btn mini" type="button" data-link="{{ base_url }}/t/{{ tour.slug }}?openExternalBrowser=1" onclick="copyLink(this)">{% if lang == 'zh' %}複製連結{% else %}Copy link{% endif %}</button>
+      <a class="lang-pill" href="{{ base_url }}/t/{{ tour.slug }}?openExternalBrowser=1" target="_blank">{% if lang == 'zh' %}開啟頁面{% else %}Open page{% endif %}</a>
     </nav>
   </div>
 
@@ -44,7 +44,7 @@
         {% for v in visitors %}<th>
           <form method="post" action="/admin/tours/{{ tour.id }}/visitors/{{ v.id }}/delete" style="margin:0 0 2px" data-confirm="{% if lang == 'zh' %}移除 {{ v.label }} 與其所有投票？{% else %}Remove {{ v.label }} and all their votes?{% endif %}">
             <input type="hidden" name="csrf" value="{{ csrf }}">
-            <button type="submit" aria-label="remove {{ v.label }}" title="{% if lang == 'zh' %}移除{% else %}Remove{% endif %}" style="border:1px solid var(--no-line); background:var(--no-bg); color:var(--no-ink); cursor:pointer; font-size:11px; padding:1px 7px; border-radius:999px; line-height:1.4;">✕</button>
+            <button class="btn-remove" type="submit" aria-label="remove {{ v.label }}" title="{% if lang == 'zh' %}移除{% else %}Remove{% endif %}">✕</button>
           </form>
           {{ v.emoji }}<br>{{ v.label }}</th>{% endfor %}
         <th>{% if lang == 'zh' %}可以{% else %}OK{% endif %}</th>
