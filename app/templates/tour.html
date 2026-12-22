@@ -1,5 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ state.tour.title }} · {{ t.app_name }}{% endblock %}
+{% block head %}
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{ state.tour.title }}">
+<meta property="og:description" content="{{ state.tour.date_start }} – {{ state.tour.date_end }}">
+{% endblock %}
 {% block body %}
 <main class="shell">
   <header class="tour-head">
@@ -25,6 +30,7 @@
   <p class="muted small center-text" id="tap-hint">{{ t.tap_hint }}</p>
 
   <section class="plist-wrap">
+    <p id="best-line" class="best-line" style="display:none"></p>
     <p class="muted small">{{ t.participants }} · {{ t.participants_hint }}</p>
     <div id="plist"></div>
   </section>

@@ -7,6 +7,13 @@
     "July", "August", "September", "October", "November", "December"];
   var expandedId = null;
   var pollTimer = null;
+  var pending = 0;
+  var voteSeq = 0;
+  var dateSeq = {};
+  var failedDays = {};  // days whose latest vote was not saved
+  var inFlight = {};    // day -> votes without a reply
+  var savedDeny = {};   // day -> last value the server confirmed
+  var lastStateJson = JSON.stringify(state);
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -146,10 +153,74 @@
     document.getElementById("plist").innerHTML = h;
   }
 
-  function render() { renderMonths(); renderList(); }
+  function renderBest() {
+    var el = document.getElementById("best-line");
+    if (!el) return;
+    var total = state.participants.length;
+    if (total < 2) { el.style.display = "none"; el.textContent = ""; return; }
+    var days = rangeDays();
+    var denySets = state.participants.map(function (p) {
+      var s = {};
+      p.denies.forEach(function (x) { s[x] = 1; });
+      return s;
+    });
+    var bestCount = -1, bestDays = [];
+    days.forEach(function (day) {
+      var cnt = 0;
+      for (var i = 0; i < denySets.length; i++) {
+        if (!denySets[i][day]) cnt++;
+      }
+      if (cnt > bestCount) { bestCount = cnt; bestDays = [day]; }
+      else if (cnt === bestCount) { bestDays.push(day); }
+    });
+    if (bestCount <= 0) { el.style.display = "none"; el.textContent = ""; return; }
+    el.textContent = T.best_dates_fmt
+      .replace("{ranges}", rangesText(bestDays))
+      .replace("{count}", bestCount)
+      .replace("{total}", total);
+    el.style.display = "";
+  }
+
+  function render() { renderMonths(); renderBest(); renderList(); }
 
   function applyState(next) {
-    if (next && next.tour) { state = next; render(); syncBanner(); }
+    if (!next || !next.tour) return;
+    var nextJson = JSON.stringify(next);
+    if (nextJson === lastStateJson) return;
+    state = next;
+    lastStateJson = nextJson;
+    render();
+    syncBanner();
+  }
+
+  function showSaveError(msg) {
+    var el = document.getElementById("save-err");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "save-err";
+      el.className = "banner-err";
+      el.setAttribute("role", "alert");
+      el.onclick = function () { failedDays = {}; hideSaveError(); };
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.style.display = "";
+  }
+
+  function hideSaveError() {
+    var el = document.getElementById("save-err");
+    if (el) el.parentNode.removeChild(el);
+  }
+
+  function setDayDeny(day, deny) {
+    if (!state.me) return;
+    var denies = state.me.denies;
+    var idx = denies.indexOf(day);
+    if (deny && idx < 0) denies.push(day);
+    else if (!deny && idx >= 0) denies.splice(idx, 1);
+    state.participants.forEach(function (p) {
+      if (p.is_me) p.denies = denies.slice();
+    });
   }
 
   function syncBanner() {
@@ -162,32 +233,70 @@
   }
 
   function api(path, body) {
-    return fetch("/t/" + state.tour.slug + "/api" + path, {
+    // No time limit on /join: a retry after a lost reply would add a second participant.
+    var ctl = path !== "/join" && window.AbortController ? new AbortController() : null;
+    var timer = ctl && setTimeout(function () { ctl.abort(); }, 15000);
+    function done() { clearTimeout(timer); }
+    var req = fetch("/t/" + state.tour.slug + "/api" + path, {
+      signal: ctl ? ctl.signal : undefined,
       method: body === undefined ? "GET" : "POST",
       headers: body === undefined ? {} : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
       credentials: "same-origin"
     }).then(function (r) {
-      if (!r.ok) throw new Error("http " + r.status);
+      if (!r.ok) {
+        return r.json().catch(function () { return {}; }).then(function (data) {
+          var err = new Error("http " + r.status);
+          err.status = r.status;
+          err.code = data && data.error;
+          throw err;
+        });
+      }
       return r.json();
     });
+    req.then(done, done);
+    return req;
   }
 
   document.getElementById("months").addEventListener("click", function (e) {
     var cell = e.target.closest(".cell.in");
     if (!cell || !isOpen() || !joined()) return;
     var day = cell.getAttribute("data-date");
-    var denies = state.me.denies;
-    var idx = denies.indexOf(day);
-    var deny = idx < 0;
-    if (deny) denies.push(day); else denies.splice(idx, 1);
-    state.participants.forEach(function (p) {
-      if (!p.is_me) return;
-      p.denies = denies.slice();
-    });
+    var deny = state.me.denies.indexOf(day) < 0;
+    var myDateSeq = (dateSeq[day] = (dateSeq[day] || 0) + 1);
+    setDayDeny(day, deny);
     render();
-    api("/vote", { date: day, deny: deny }).then(applyState).catch(function () {
-      api("/state").then(applyState);
+    if (!inFlight[day]) savedDeny[day] = !deny;
+    inFlight[day] = (inFlight[day] || 0) + 1;
+    pending++;
+    var mySeq = ++voteSeq;
+    api("/vote", { date: day, deny: deny }).then(function (next) {
+      pending--;
+      inFlight[day]--;
+      savedDeny[day] = deny;
+      delete failedDays[day];
+      if (!Object.keys(failedDays).length) hideSaveError();
+      if (pending > 0) return;
+      // An older reply does not hold the newest vote: ask the server again.
+      if (mySeq === voteSeq) applyState(next);
+      else refresh();
+    }).catch(function (err) {
+      pending--;
+      inFlight[day]--;
+      if (dateSeq[day] === myDateSeq) {
+        // Go back to the last value the server has, not to the previous tap.
+        setDayDeny(day, savedDeny[day]);
+        render();
+      }
+      lastStateJson = null;
+      if (err && err.status === 401 && (!err.code || err.code === "not_joined")) {
+        if (!document.getElementById("join-name")) showJoinModal();
+      } else if (err && err.status === 403 && (!err.code || err.code === "closed")) {
+        refresh();
+      } else {
+        failedDays[day] = true;
+        showSaveError(T.save_error);
+      }
     });
   });
 
@@ -214,25 +323,50 @@
       (required ? "" : '<button class="btn" id="join-skip">' + esc(T.skip) + "</button>") +
       '<button class="btn primary" id="join-go">' + esc(T["continue"]) + "</button>" +
       "</div></div></div>";
+    var nameInput = document.getElementById("join-name");
+    var errEl = document.getElementById("join-err");
+    var skipBtn = document.getElementById("join-skip");
+    var goBtn = document.getElementById("join-go");
+    var sending = false;
+    function setBusy(busy) {
+      sending = busy;
+      goBtn.disabled = busy;
+      if (skipBtn) skipBtn.disabled = busy;
+    }
+    function showJoinErr(msg) {
+      errEl.textContent = msg;
+      errEl.style.display = "block";
+    }
     function join(name) {
+      if (sending) return;
       if (required && !name.trim()) {
-        var err = document.getElementById("join-err");
-        err.textContent = T.name_required_error;
-        err.style.display = "block";
+        showJoinErr(T.name_required_error);
         return;
       }
+      errEl.style.display = "none";
+      setBusy(true);
       api("/join", { name: name }).then(function (next) {
         modalRoot.innerHTML = "";
         applyState(next);
         maybeTutorial(true);
         startPoll();
-      }).catch(function () { modalRoot.innerHTML = ""; });
+      }).catch(function (err) {
+        setBusy(false);
+        var code = err && err.code;
+        if (code === "name_required") showJoinErr(T.name_required_error);
+        else if (code === "closed") showJoinErr(T.closed_banner);
+        else if (code === "full") showJoinErr(T.tour_full);
+        else showJoinErr(T.join_error);
+      });
     }
-    var skipBtn = document.getElementById("join-skip");
     if (skipBtn) skipBtn.onclick = function () { join(""); };
-    document.getElementById("join-go").onclick = function () {
-      join(document.getElementById("join-name").value);
-    };
+    goBtn.onclick = function () { join(nameInput.value); };
+    nameInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) {
+        e.preventDefault();
+        join(nameInput.value);
+      }
+    });
   }
 
   var tutSteps = [
@@ -268,7 +402,11 @@
   });
 
   function refresh() {
-    api("/state").then(applyState).catch(function () {});
+    var seq = voteSeq;
+    api("/state").then(function (next) {
+      if (pending > 0 || seq !== voteSeq) return;
+      applyState(next);
+    }).catch(function () {});
   }
 
   function startPoll() {

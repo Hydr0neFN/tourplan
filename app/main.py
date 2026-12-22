@@ -179,6 +179,31 @@ def visitor_labels(con: sqlite3.Connection, tour: sqlite3.Row) -> dict[int, dict
     return out
 
 
+def best_dates(tour: sqlite3.Row, participants: list[dict]) -> dict | None:
+    """Days with the highest yes count (None until 2+ people have joined)."""
+    total = len(participants)
+    if total < 2:
+        return None
+    deny_sets = [set(p["denies"]) for p in participants]
+    d0 = datetime.date.fromisoformat(tour["date_start"])
+    d1 = datetime.date.fromisoformat(tour["date_end"])
+    best_count = -1
+    best_days: list[str] = []
+    cur = d0
+    while cur <= d1:
+        iso = cur.isoformat()
+        cnt = sum(1 for ds in deny_sets if iso not in ds)
+        if cnt > best_count:
+            best_count = cnt
+            best_days = [iso]
+        elif cnt == best_count:
+            best_days.append(iso)
+        cur += datetime.timedelta(days=1)
+    if best_count <= 0:
+        return None
+    return {"dates": best_days, "count": best_count, "total": total}
+
+
 def tour_state(con: sqlite3.Connection, tour: sqlite3.Row, me: sqlite3.Row | None) -> dict:
     labels = visitor_labels(con, tour)
     denies: dict[int, list[str]] = {}
@@ -222,6 +247,7 @@ def tour_state(con: sqlite3.Connection, tour: sqlite3.Row, me: sqlite3.Row | Non
         },
         "me": me_out,
         "participants": participants,
+        "best": best_dates(tour, participants),
     }
 
 

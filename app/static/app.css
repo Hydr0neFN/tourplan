@@ -35,20 +35,30 @@ h1 { font-size: 22px; font-weight: 600; margin: 0; }
 .tour-title { font-size: 19px; }
 .head-actions { display: flex; gap: 6px; flex: none; }
 .lang-pill {
-  display: inline-block; font-size: 13px; color: var(--ink-2);
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; min-width: 44px; white-space: nowrap;
+  font-size: 13px; color: var(--ink-2);
   border: 1px solid var(--line); border-radius: 999px;
-  padding: 4px 12px; background: var(--card);
+  padding: 0 14px; background: var(--card);
   text-decoration: none; cursor: pointer; font-family: inherit;
 }
 .banner-closed {
   background: var(--no-bg); color: var(--no-ink); border: 1px solid var(--no-line);
   border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; font-size: 14px;
 }
+.banner-err {
+  position: fixed; left: 12px; right: 12px; bottom: 12px;
+  max-width: 496px; margin: 0 auto; z-index: 40;
+  background: var(--no-bg); color: var(--no-ink); border: 1px solid var(--no-line);
+  border-radius: 10px; padding: 10px 14px; font-size: 14px; text-align: center;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+}
 
 .month { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; margin-bottom: 12px; }
 .month-title { font-size: 15px; font-weight: 600; margin: 2px 4px 8px; }
 .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .wd { text-align: center; font-size: 12px; color: var(--ink-3); padding: 2px 0; }
+.cell, button { touch-action: manipulation; }
 .cell {
   position: relative; border-radius: 9px; min-height: 60px; padding: 5px 6px;
   font-size: 13px; border: 1px solid transparent; user-select: none;
@@ -64,6 +74,7 @@ h1 { font-size: 22px; font-weight: 600; margin: 0; }
 .cell.readonly { cursor: default; }
 
 .plist-wrap { margin-top: 18px; }
+.best-line { font-size: 14px; font-weight: 600; color: var(--accent-ink); margin: 0 0 6px; }
 .prow {
   display: flex; width: 100%; align-items: center; gap: 10px;
   padding: 11px 4px; border: none; border-top: 1px solid var(--line);
@@ -102,7 +113,7 @@ h1 { font-size: 22px; font-weight: 600; margin: 0; }
 }
 .dialog .btnrow { display: flex; gap: 10px; }
 .btn {
-  flex: 1; font: inherit; font-size: 15px; padding: 11px 0; border-radius: 10px;
+  flex: 1; font: inherit; font-size: 15px; padding: 11px 0; min-height: 44px; border-radius: 10px;
   cursor: pointer; border: 1px solid var(--line); background: var(--card); color: var(--ink-2);
 }
 .btn.primary { background: var(--accent-ink); border-color: var(--accent-ink); color: #fff; }
@@ -120,21 +131,33 @@ h1 { font-size: 22px; font-weight: 600; margin: 0; }
 .admin-shell { max-width: 860px; margin: 0 auto; padding: 16px 14px 60px; }
 .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; gap: 10px; flex-wrap: wrap; }
 .topbar nav { display: flex; gap: 10px; align-items: center; }
+.topbar a { display: inline-flex; align-items: center; min-height: 44px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
 .card h2 { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
 .frow { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .frow label { font-size: 13px; color: var(--ink-2); display: block; margin-bottom: 3px; }
-.frow input[type=text], .frow input[type=password], .frow input[type=date] {
-  font: inherit; font-size: 15px; padding: 8px 10px; border: 1px solid var(--line);
-  border-radius: 8px; min-width: 0;
+.frow input[type=text], .frow input[type=password], .frow input[type=date], .frow select {
+  font: inherit; font-size: 16px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line);
+  border-radius: 8px; min-width: 0; background: var(--card);
 }
+.frow select { height: 44px; }
 table.list { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.list th, table.list td { padding: 8px 8px; border-top: 1px solid var(--line); text-align: left; vertical-align: middle; }
 table.list th { color: var(--ink-2); font-weight: 500; font-size: 13px; }
+table.list td a { display: inline-flex; align-items: center; min-height: 44px; }
 .tag { display: inline-block; font-size: 12px; border-radius: 999px; padding: 2px 10px; }
 .tag.open { background: var(--ok-bg); color: var(--ok-ink); }
 .tag.closed { background: var(--no-bg); color: var(--no-ink); }
-.btn.mini { flex: none; font-size: 13px; padding: 5px 12px; border-radius: 8px; }
+.btn.mini {
+  flex: none; font-size: 13px; padding: 0 14px; min-height: 44px; min-width: 44px; border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.btn-remove {
+  border: 1px solid var(--no-line); background: var(--no-bg); color: var(--no-ink);
+  cursor: pointer; font-size: 13px; padding: 0; border-radius: 999px;
+  min-width: 44px; min-height: 44px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
 .btn.danger { color: var(--no-ink); border-color: var(--no-line); }
 .err { color: var(--no-ink); font-size: 14px; margin: 8px 0; }
 .results { overflow-x: auto; }
