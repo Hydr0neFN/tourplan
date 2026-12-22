@@ -2,110 +2,69 @@
 
 # 揪日子 tourplan
 
-A tiny self-hosted date-picking app for group trips. You run it on your own machine for your family and friends, including the least tech-savvy members.
+Picking a day for a family outing is easy until half the family will not make an account. tourplan is a small self-hosted page where **every day starts as "I can"** and you tap only the days you can't. One link, no sign-up, and it was built for the least tech-savvy person in the group.
 
-<img width="503" height="861" alt="image" src="https://github.com/user-attachments/assets/d457e1fe-2d1f-4dbe-b010-eb2190a90c7d" />
+<p><img src="docs/img/visitor-en.png" width="360" alt="Phone view of a plan: three weeks of green days, three tapped red, and under the calendar a list of who cannot make which dates"></p>
 
-<img width="867" height="866" alt="image" src="https://github.com/user-attachments/assets/b54eff93-ca3a-41a1-b8a5-8751dbc59c90" />
+The screenshots use invented demo data. Green or red is your own answer. The little emoji and `+3` say how many others can make it.
 
-## At a glance
+## Why everything starts green
 
-| | |
-|---|---|
-| **What I built** | Self-hosted web app for picking trip dates, made for phones and elderly users: the host opens a plan and sets a date range, family and friends open the link and tap dates to say OK / not OK, and the host sees at a glance which day most people can make. |
-| **Problem** | Like Doodle / When2meet, but with reversed defaults: every day starts as available and you tap to deny. Votes are binary, emoji avatars replace accounts, and the flow is simple enough for grandparents. |
-| **Stack** | FastAPI · SQLite (WAL) · Jinja2 · vanilla JS. No build step, no Node, no accounts database. One `pip install`, ~50 MB RAM. Runs happily on a Raspberry Pi. |
-| **Status** | Active |
+Doodle and When2meet ask you to mark the days that work. Most relatives are free most days, so here the question is turned around: joining means "all days are fine", and the database stores only the "no"s. Someone who is always free costs zero rows and, better, zero taps.
 
-## How it works
+Two more choices came from watching elderly testers get lost:
 
-```
-   host                                  visitor (phone)
-    |  /admin  -> create plan              |
-    |  share link /t/<slug>  ---------->   |  open link, optional name
-    |                                      |  every day starts 可以 (green)
-    |                                      |  tap -> 不行 (red), tap again -> back
-    |  results table: emoji row per day <--|
-    |  (who can attend; who can't is in the participant list)
-```
+- A day cell lists only the people who **can** come. Mixing yes and no icons in one cell confused them.
+- Tapping a name unfolds that person's dates as plain text (`3/9–10、16`). An earlier version highlighted the calendar instead, and a mis-tap looked like the answers had changed.
 
-Joining a plan means "all days OK", and only denials are stored. The common case (most people free most days) is zero rows.
+## What the host sees
 
-Each day cell shows who can attend as a tiny emoji row (`🐸+2` overflow). Who can't attend is kept out of the cells (mixed rows confused elderly testers) and lives in the participant list instead. Each plan gets an unguessable link (`/t/<slug>`); the host runs as many plans as needed.
+<p><img src="docs/img/results-en.png" width="720" alt="Host view: one row per day and one column per person with ticks and crosses; the five days that all six people can make are highlighted blue"></p>
 
-Feature details:
+One row per day, one column per person, a count on the right. The best days are highlighted, here five days where all 6 of 6 can come. The × above a name removes that person and their votes, which is how you get rid of the ghosts left by incognito windows and cleared cookies.
 
-- **Tap to toggle** — every plannable day starts green (可以). Tap it once → red (不行). Tap again → back. No forms, no drag-select, nothing to get lost in.
-- **No visitor accounts** — visitors optionally enter a name (or skip). Identity is a signed cookie; returning visitors keep their votes. Nameless visitors get an emoji nickname from a 24-icon pool (小花 🌸, 小蛙 🐸, …).
-- **Per-person summary** — participant list shows each person's "not OK" dates as compressed ranges (`8/11、14–15`); tap to expand full detail. Designed so a mis-tap never changes state — elderly-safe.
-- **Multi-month calendars** — range can span months; they stack vertically (2-up on desktop).
-- **Voting deadline (截止收單)** — optional per-plan cutoff date (Taiwan time, inclusive); voting locks automatically, plus a manual close/reopen toggle.
-- **Anonymity switch** — per-plan: show real names, or show everyone as emoji nicknames (host results always show real names).
-- **Multi-host** — multiple admin accounts on one instance; each host sees and manages only their own plans. Hosts can remove a participant (and their votes) straight from the results table — handy for phantom identities created by incognito windows or cleared cookies.
-- **First-visit tutorial** — 3-step overlay, replayable via the `?` button.
-- **Bilingual** — 繁體中文（台灣）default, English toggle, per-user cookie.
-- **Near-realtime** — 5-second polling + instant refresh when the tab regains focus; all responses `Cache-Control: no-store` so mobile browsers never show stale votes.
+Each plan has its own unguessable link and a few switches:
 
-## Design notes
+- **Deadline**: optional, inclusive, Taiwan time. There is also a manual close and reopen.
+- **Anonymous**: visitors see emoji nicknames (小花 🌸, 小蛙 🐸, from a pool of 24). The host still sees real names.
+- **Name**: optional by default, or required.
 
-- **No highlight mode** — tapping a participant never restyles the calendar (an earlier design did; it confused elderly testers when mis-tapped). Availability detail renders as plain text ranges instead.
-- **Timezone** — deadlines evaluate against UTC+8 (Taiwan) regardless of server timezone.
+Several hosts can share one install, and each sees only their own plans. Visitors get a three-step tutorial the first time, the UI is 繁體中文 by default with an English toggle, and a signed cookie keeps their answers when they come back.
 
-## Security
-
-Passwords are scrypt-hashed (stdlib), sessions and visitor tokens are HMAC-signed cookies, admin forms are CSRF-protected, and login/join endpoints are rate-limited. The app binds to loopback only — put a reverse proxy or [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) in front of it.
-
-## Build / run
+## Run it
 
 ```bash
-git clone https://github.com/<you>/tourplan && cd tourplan
+git clone https://github.com/Hydr0neFN/tourplan && cd tourplan
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt          # Windows: .venv\Scripts\pip
-.venv/bin/python -m uvicorn app.main:app --port 8100   # first start: see below
-```
-
-There is no default login. On the first start (no admin exists yet) the app refuses to start unless `TOURPLAN_ADMIN_PASSWORD` (≥ 8 chars; optionally `TOURPLAN_ADMIN_USER`, default `admin`) is set, and creates that admin from it:
-
-```bash
 TOURPLAN_ADMIN_PASSWORD='something-long' .venv/bin/python -m uvicorn app.main:app --port 8100
 ```
 
-Open `http://127.0.0.1:8100/admin`, log in, create a plan, copy its link, share it. Later starts ignore the variable once an admin exists — drop it.
+Then open `http://127.0.0.1:8100/admin`, create a plan and send the link.
 
-## Configuration
+There is no default login. While no admin exists, the app refuses to start without `TOURPLAN_ADMIN_PASSWORD` (8 characters or more). Once one exists the variable is ignored, so drop it.
 
 | Env var | Default | Meaning |
 |---|---|---|
-| `TOURPLAN_BASE_URL` | request-derived | Public base URL used by the admin "copy link" button; an `https://` value also turns on `Secure` cookies and HSTS |
-| `TOURPLAN_ADMIN_PASSWORD` | — | First start only: password for the initial admin (≥ 8 chars). Required while no admin exists |
-| `TOURPLAN_ADMIN_USER` | `admin` | First start only: username for the initial admin |
-| `TOURPLAN_MAX_VISITORS` | `60` | Max participants per plan |
+| `TOURPLAN_ADMIN_PASSWORD` | none | First start only: password of the first admin |
+| `TOURPLAN_ADMIN_USER` | `admin` | First start only: its user name |
+| `TOURPLAN_BASE_URL` | from the request | Public URL for the "copy link" button. An `https://` value also turns on `Secure` cookies and HSTS |
+| `TOURPLAN_MAX_VISITORS` | `60` | Participants per plan |
 
-All state lives in `data/`: `tourplan.db` (SQLite) and `secret.key` (cookie-signing key — losing it logs everyone out; leaking it lets anyone forge sessions).
+All state is in `data/`: `tourplan.db` (SQLite) and `secret.key`, the cookie-signing key. Losing the key logs everyone out; leaking it lets anyone forge a session.
 
-## Deploy
+## Putting it online
 
-Full steps — Raspberry Pi / Debian box, the hardened systemd unit, Cloudflare Tunnel ingress and the nightly backup — are in [docs/deploy.md](docs/deploy.md).
+The app has no TLS of its own and listens on `127.0.0.1` unless you tell it otherwise. It also trusts the client-IP headers from whatever sits in front, so keep a reverse proxy or [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) there and do not expose the port directly.
 
-In short: install with the Quickstart steps on the box, put the unit from [`deploy/tourplan.service`](deploy/tourplan.service) under `/etc/systemd/system/`, and put Cloudflare Tunnel in front of the loopback port. The unit runs the app as an unprivileged user with a read-only OS, so an exploit in the app cannot reach the rest of the host.
+[docs/deploy.md](docs/deploy.md) has the Raspberry Pi steps, the sandboxed [systemd unit](deploy/tourplan.service) (unprivileged user, read-only OS, only `data/` writable), the tunnel config and a nightly backup.
 
-## Repo layout
+## Under the hood
 
-```
-app/             FastAPI app (main.py, auth.py, db.py, i18n.py, icons.py)
-app/static/      app.css, tour.js
-app/templates/   Jinja2 pages (admin + visitor)
-deploy/          tourplan.service
-```
+FastAPI, SQLite in WAL mode, Jinja2 and vanilla JS, with no build step. Phones poll every 5 seconds and again when the tab comes back to the front; pages and API answers are sent `no-store` so nobody reads stale votes. Passwords are scrypt-hashed, cookies HMAC-signed, admin forms CSRF-protected, and login and join are rate-limited per IP. It takes about 50 MB of RAM and runs happily on a Raspberry Pi.
 
-## Limits and open items
-
-These are design limits and open items. None of them is a measured result:
-
-- **Loopback bind** — the app has no TLS of its own. A reverse proxy or Cloudflare Tunnel must sit in front of it.
-- **Deadlines are fixed to UTC+8 (Taiwan)** — the server timezone does not matter, but no other timezone can be used.
-- **Scale is not measured** — the only figures are ~50 MB RAM and "runs happily on a Raspberry Pi".
+Deadlines are fixed to UTC+8 whatever the server's timezone says. How far it scales has not been measured.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).

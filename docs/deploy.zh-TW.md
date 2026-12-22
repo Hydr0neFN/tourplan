@@ -7,7 +7,7 @@
 ```bash
 # on the box
 sudo apt install -y python3-venv sqlite3
-git clone https://github.com/<you>/tourplan /root/tourplan
+git clone https://github.com/Hydr0neFN/tourplan /root/tourplan
 cd /root/tourplan
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
@@ -29,14 +29,14 @@ sudo systemctl daemon-reload && sudo systemctl enable --now tourplan
 
 | 環境變數 | 預設值 | 意義 |
 |---|---|---|
-| `TOURPLAN_BASE_URL` | request-derived | 管理員「複製連結」按鈕用的公開基礎 URL；填 `https://` 開頭的值，也會一併啟用 `Secure` cookie 與 HSTS |
+| `TOURPLAN_BASE_URL` | 依請求推得 | 管理員「複製連結」按鈕用的對外網址；填 `https://` 開頭的值，也會一併啟用 `Secure` cookie 與 HSTS |
 | `TOURPLAN_ADMIN_PASSWORD` | — | 只在第一次啟動用：第一位管理員的密碼（至少 8 個字元）。還沒有管理員時必填 |
 | `TOURPLAN_ADMIN_USER` | `admin` | 只在第一次啟動用：第一位管理員的使用者名稱 |
 | `TOURPLAN_MAX_VISITORS` | `60` | 每個規劃最多幾位參與者 |
 
 所有狀態都放在 `data/`：`tourplan.db`（SQLite）與 `secret.key`（cookie 簽章金鑰 — 弄丟的話所有人都會被登出；外流的話任何人都能偽造 session）。
 
-## 強化服務設定
+## 服務的安全強化
 
 unit 以無特權的 `tourplan` 使用者身分執行，不帶任何 capability，作業系統設為唯讀，`/root` 與 `/home` 則用空的 tmpfs 遮掉：只有程式目錄以唯讀方式掛載回來，而且只有 `data/` 可寫。所以就算程式被入侵，也讀不到共用主機上其他服務的金鑰（例如 `/root/.env`），碰不到主機的其他部分。
 
@@ -44,18 +44,18 @@ unit 以無特權的 `tourplan` 使用者身分執行，不帶任何 capability�
 
 ## Cloudflare Tunnel
 
-Cloudflare Tunnel ingress（放在 `/etc/cloudflared/config.yml` 的 catch-all 上面）：
+在 `/etc/cloudflared/config.yml` 加上這段 Cloudflare Tunnel ingress 規則（要放在 catch-all 前面）：
 
 ```yaml
 - hostname: plan.example.com
   service: http://localhost:8100
 ```
 
-建議再加一道防護：新增 Cloudflare WAF 規則，把 `/admin*` 限制在您所在的國家／地區。
+建議再加一道防護：新增一條 Cloudflare WAF 規則，只允許你所在的國家／地區存取 `/admin*`。
 
 ## 每日備份
 
-每日夜間備份（SQLite 線上備份，7 份輪替複本）：
+每天半夜備份一次（SQLite 線上備份，輪替保留 7 份）：
 
 ```cron
 15 4 * * * sqlite3 /root/tourplan/data/tourplan.db ".backup /root/backups/tourplan-$(date +\%a).db"

@@ -7,7 +7,7 @@
 ```bash
 # on the box
 sudo apt install -y python3-venv sqlite3
-git clone https://github.com/<you>/tourplan /root/tourplan
+git clone https://github.com/Hydr0neFN/tourplan /root/tourplan
 cd /root/tourplan
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
