@@ -59,6 +59,10 @@ The app has no TLS of its own and listens on `127.0.0.1` unless you tell it othe
 
 [docs/deploy.md](docs/deploy.md) has the Raspberry Pi steps, the sandboxed [systemd unit](deploy/tourplan.service) (unprivileged user, read-only OS, only `data/` writable), the tunnel config and a nightly backup.
 
+## Tests
+
+`pip install -r requirements-dev.txt`, then `python -m pytest -q`. They need no running server.
+
 ## Under the hood
 
 FastAPI, SQLite in WAL mode, Jinja2 and vanilla JS, with no build step. Phones poll every 5 seconds and again when the tab comes back to the front; pages and API answers are sent `no-store` so nobody reads stale votes. Passwords are scrypt-hashed, cookies HMAC-signed, admin forms CSRF-protected, and login and join are rate-limited per IP. It takes about 50 MB of RAM and runs happily on a Raspberry Pi.

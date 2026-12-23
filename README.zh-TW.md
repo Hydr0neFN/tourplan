@@ -59,6 +59,10 @@ TOURPLAN_ADMIN_PASSWORD='something-long' .venv/bin/python -m uvicorn app.main:ap
 
 Raspberry Pi 的安裝步驟、限制過權限的 [systemd unit](deploy/tourplan.service)（一般使用者、唯讀系統，只有 `data/` 可寫）、tunnel 設定和每日備份，都寫在 [docs/deploy.zh-TW.md](docs/deploy.zh-TW.md)。
 
+## 測試
+
+先 `pip install -r requirements-dev.txt`，再跑 `python -m pytest -q`。不用先把服務開起來。
+
 ## 裡面怎麼做的
 
 FastAPI、SQLite（WAL 模式）、Jinja2 和原生 JS，不用建置步驟。手機每 5 秒抓一次新資料，切回分頁時也會馬上抓；頁面和 API 回應都帶 `no-store`，不會看到舊的投票結果。密碼用 scrypt 雜湊，cookie 有 HMAC 簽章，管理表單有 CSRF 保護，登入和加入都按 IP 限速。大約吃 50 MB 記憶體，在 Raspberry Pi 上跑得很順。
